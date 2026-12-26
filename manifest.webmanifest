@@ -1,0 +1,15 @@
+{
+  "name": "Train Ride",
+  "short_name": "Train Ride",
+  "description": "Collect train cars, build routes between US cities, and finish your tickets.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#17313a",
+  "theme_color": "#17313a",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
