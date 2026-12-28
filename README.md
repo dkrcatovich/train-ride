@@ -51,8 +51,8 @@ sw.js                 offline cache (network first, so updates show right away)
 Edit `content/usa.py` or `content/michigan.py` and run `python3 content/build.py`. Route lengths and ticket values come from real distances.
 It stops with a message if tracks cross, a route is listed twice, or a color is misspelled.
 
-The Michigan map isn't quite to scale. `MAGNIFY` in `michigan.py` swells the area around metro Detroit so Livonia, Westland,
-Plymouth and Detroit have room for track, a few dots are nudged apart, and Isle Royale is left out.
+The Michigan map isn't quite to scale. `MAGNIFY` in `michigan.py` swells the area around metro Detroit a little so Plymouth, Ann Arbor
+and Detroit have room for track, a few dots are nudged apart, and Isle Royale is left out.
 Manistique to Northport and Alpena to Drummond Island are made-up lake crossings, so the bridge isn't the only way north.
 
 `UNITS_PER_CAR` in each map file sets how long routes come out: a smaller number means more cars per route.

@@ -13,9 +13,9 @@ CENTER = (44.5, -86)
 SCALE = 8600                # bigger = bigger map
 UNITS_PER_CAR = 31          # map units covered by one train car; smaller = longer routes
 MARGINS = (40, 60, 34)      # left, right, top and bottom
-# Metro Detroit is too crowded to draw to scale, so the map swells around it.
+# Metro Detroit is crowded, so the map swells a little around it.
 # (latitude, longitude, radius in map units, strength)
-MAGNIFY = (42.36, -83.38, 150, 3.4)
+MAGNIFY = (42.36, -83.38, 150, 1.3)
 
 # code: (name, latitude, longitude, where the label sits: N, S, E or W of the dot)
 # Two more numbers, if given, nudge the dot right and down to make room for track.
@@ -45,7 +45,6 @@ CITIES = {
     "LUD": ("Ludington", 43.95, -86.45, "W"),
     "BIG": ("Big Rapids", 43.70, -85.48, "W", -6, 0),
     "MEC": ("Mecosta", 43.62, -85.23, "S", 6, 8),
-    "MTP": ("Mount Pleasant", 43.60, -84.77, "N"),
     "BAD": ("Bad Axe", 43.80, -83.00, "N"),
     "MUS": ("Muskegon", 43.23, -86.25, "W"),
     "GRR": ("Grand Rapids", 42.96, -85.66, "W"),
@@ -58,9 +57,7 @@ CITIES = {
     "KAL": ("Kalamazoo", 42.29, -85.59, "S"),
     "CLD": ("Coldwater", 41.94, -85.00, "S", -10, 4),
     "ANN": ("Ann Arbor", 42.28, -83.74, "S", -8, 8),
-    "PLY": ("Plymouth", 42.37, -83.47, "W", -14, 0),
-    "LIV": ("Livonia", 42.37, -83.35, "N"),
-    "WES": ("Westland", 42.32, -83.40, "S", 2, 12),
+    "PLY": ("Plymouth", 42.37, -83.47, "N"),
     "DET": ("Detroit", 42.33, -83.05, "E"),
     "MON": ("Monroe", 41.92, -83.40, "E"),
 }
@@ -68,97 +65,90 @@ CITIES = {
 # (from, to, color). "any" means any one color works. Two colors make a double track.
 # Colors: red orange yellow green blue purple black white
 ROUTES = [
-    ("IRO", "HOU", "purple"),
+    ("IRO", "HOU", "white"),
     ("IRO", "MQT", "any"),
-    ("IRO", "IMT", "green"),
+    ("IRO", "IMT", "blue"),
     ("HOU", "MQT", "any any"),
-    ("IMT", "MQT", "purple"),
+    ("IMT", "MQT", "green"),
     ("IMT", "ESC", "any"),
-    ("MQT", "ESC", "white"),
+    ("MQT", "ESC", "purple"),
     ("MQT", "NEW", "any"),
     ("MQT", "MNQ", "yellow"),
     ("ESC", "MNQ", "any"),
     ("MNQ", "NEW", "any"),
-    ("MNQ", "STI", "red"),
-    ("NEW", "STI", "white"),
+    ("MNQ", "STI", "white"),
+    ("NEW", "STI", "red"),
     ("NEW", "SSM", "any"),
-    ("STI", "SSM", "orange blue"),
-    ("STI", "DTR", "black"),
-    ("SSM", "DTR", "white"),
-    ("SSM", "DRM", "yellow"),
-    ("DTR", "DRM", "red"),
+    ("STI", "SSM", "black blue"),
+    ("STI", "DTR", "green"),
+    ("SSM", "DTR", "orange"),
+    ("SSM", "DRM", "green"),
+    ("DTR", "DRM", "purple"),
     ("STI", "MKC", "any any"),
     ("MNQ", "NOR", "any"),
     ("ALP", "DRM", "any"),
     ("MKC", "PET", "any any"),
     ("MKC", "ALP", "any"),
-    ("PET", "TVC", "red orange"),
+    ("PET", "TVC", "red black"),
     ("PET", "GRY", "any"),
-    ("NOR", "TVC", "black"),
-    ("NOR", "EMP", "green"),
+    ("NOR", "TVC", "blue"),
+    ("NOR", "EMP", "purple"),
     ("EMP", "TVC", "any"),
     ("EMP", "LUD", "yellow"),
     ("TVC", "LUD", "any"),
     ("TVC", "BIG", "any any"),
-    ("TVC", "GRY", "purple"),
-    ("GRY", "ALP", "blue"),
-    ("GRY", "TAW", "green"),
-    ("GRY", "BIG", "orange"),
-    ("GRY", "MTP", "black yellow"),
-    ("ALP", "TAW", "red"),
-    ("TAW", "FLI", "purple"),
-    ("TAW", "MTP", "white"),
-    ("LUD", "MUS", "orange black"),
-    ("LUD", "BIG", "green"),
-    ("BIG", "MEC", "blue"),
-    ("MEC", "MTP", "any"),
-    ("BIG", "GRR", "white"),
-    ("BIG", "MUS", "any"),
-    ("MEC", "ELA", "green"),
-    ("MTP", "FLI", "white orange"),
-    ("MTP", "ELA", "orange purple"),
-    ("BAD", "FLI", "green"),
-    ("BAD", "PTH", "blue"),
-    ("FLI", "PTH", "black"),
-    ("FLI", "ELA", "yellow"),
-    ("FLI", "DET", "blue"),
-    ("PTH", "DET", "red"),
-    ("DET", "LIV", "orange yellow"),
-    ("DET", "WES", "black"),
-    ("LIV", "WES", "green"),
-    ("LIV", "PLY", "purple"),
-    ("PLY", "WES", "any"),
-    ("PLY", "ANN", "yellow blue"),
-    ("FLI", "LIV", "red"),
-    ("WES", "MON", "red"),
-    ("ANN", "MON", "purple"),
-    ("DET", "MON", "green"),
-    ("ELA", "ANN", "white"),
-    ("ELA", "GRR", "black red"),
-    ("ELA", "PLY", "any"),
-    ("GRR", "MUS", "any"),
-    ("GRR", "ALG", "any"),
-    ("MUS", "ALG", "any"),
+    ("TVC", "GRY", "white"),
+    ("GRY", "ALP", "black"),
+    ("GRY", "TAW", "purple"),
+    ("GRY", "MEC", "orange red"),
+    ("ALP", "TAW", "blue"),
+    ("TAW", "FLI", "orange"),
+    ("TAW", "MEC", "black"),
+    ("LUD", "MUS", "red green"),
+    ("LUD", "BIG", "white"),
+    ("BIG", "MEC", "purple"),
+    ("BIG", "GRR", "black"),
+    ("BIG", "MUS", "orange"),
+    ("MEC", "ELA", "yellow blue"),
+    ("MEC", "FLI", "white yellow"),
+    ("BAD", "FLI", "any"),
+    ("BAD", "PTH", "orange"),
+    ("FLI", "PTH", "any"),
+    ("FLI", "ELA", "green"),
+    ("FLI", "DET", "black"),
+    ("PTH", "DET", "green"),
+    ("DET", "PLY", "white yellow"),
+    ("PLY", "ANN", "purple green"),
+    ("FLI", "PLY", "red"),
+    ("PLY", "MON", "blue"),
+    ("ANN", "MON", "red"),
+    ("DET", "MON", "orange"),
+    ("ELA", "ANN", "black"),
+    ("ELA", "GRR", "purple white"),
+    ("ELA", "PLY", "red"),
+    ("GRR", "MUS", "yellow"),
+    ("GRR", "ALG", "orange"),
+    ("MUS", "ALG", "blue"),
     ("ALG", "KAL", "any"),
-    ("ALG", "STJ", "yellow"),
-    ("KAL", "STJ", "any"),
-    ("KAL", "ANN", "black orange"),
-    ("KAL", "ELA", "blue"),
+    ("ALG", "STJ", "green"),
+    ("KAL", "STJ", "yellow"),
+    ("KAL", "ANN", "any any"),
+    ("KAL", "ELA", "any"),
     ("ANN", "CLD", "any"),
-    ("KAL", "CLD", "purple"),
-    ("STJ", "CLD", "white"),
-    ("CLD", "MON", "blue"),
+    ("KAL", "CLD", "any"),
+    ("STJ", "CLD", "purple"),
+    ("CLD", "MON", "any"),
 ]
 
 # Tickets: pairs of cities to connect. build.py works out what each is worth
 # (the number of train cars on the shortest path between them).
 TICKETS = """
 DET-SSM IRO-DET HOU-ELA MQT-GRR DET-MQT IRO-TVC STJ-SSM ANN-DRM PLY-MKC
-LIV-TVC WES-LUD DET-NOR ELA-PET ALG-MKC KAL-EMP ANN-TVC GRR-MKC DTR-FLI
-LIV-MTP PLY-BIG WES-ELA LIV-ELA DET-ELA ANN-WES DET-GRR ANN-MEC MEC-GRY
-BIG-DET MEC-TVC ALG-FLI EMP-MTP NOR-MUS TVC-DRM PET-DTR SSM-EMP LUD-ALG
-HOU-STI IRO-SSM IMT-NEW MQT-DRM ESC-TVC MNQ-LUD HOU-ALP MEC-SSM MTP-ALG
-ALP-DET BAD-GRR PTH-KAL TAW-ELA CLD-FLI STJ-PLY KAL-WES ALP-BIG MEC-FLI
-PET-GRR DTR-MTP NOR-BIG PLY-PTH BAD-WES EMP-GRR SSM-MNQ MNQ-MKC STJ-GRR
-MUS-ELA NOR-GRY EMP-PET ALG-CLD PLY-DET
+PLY-TVC PLY-LUD DET-NOR ELA-PET ALG-MKC KAL-EMP ANN-TVC GRR-MKC DTR-FLI
+PTH-MEC PLY-BIG BIG-ELA GRY-ELA DET-ELA ANN-DET DET-GRR ANN-MEC GRY-FLI
+BIG-DET MEC-TVC ALG-FLI EMP-MEC NOR-MUS TVC-DRM PET-DTR SSM-EMP LUD-ALG
+HOU-STI IRO-SSM IMT-NEW MQT-DRM ESC-TVC MNQ-LUD HOU-ALP MEC-SSM MEC-ALG
+ALP-DET BAD-GRR PTH-KAL TAW-ELA CLD-FLI STJ-PLY KAL-DET ALP-BIG MUS-FLI
+PET-GRR DTR-MEC NOR-BIG PLY-PTH BAD-PLY EMP-GRR SSM-MNQ MNQ-MKC STJ-GRR
+MUS-ELA NOR-GRY EMP-PET ALG-CLD
 """.split()
