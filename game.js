@@ -27,9 +27,12 @@
     gameNo++;
     $('game').hidden = true; $('cover').hidden = true; $('home').hidden = false;
     const saved = load(SAVE);
-    $('continue').hidden = !(saved && saved.version === 1 && saved.phase !== 'over');
+    $('continue').hidden = !(saved && saved.version === 1 && saved.phase !== 'over' && sameMap(saved));
     showRecord();
   }
+  // If a map has been redrawn since a game was saved, its routes no longer line up, so it can't be resumed.
+  // (The first saves had no `rev`; those on the USA map are still fine.)
+  const sameMap = (saved) => (saved.rev ? saved.rev === BOARDS[saved.map].rev : (saved.map || 'usa') === 'usa');
   const setup = () => Object.fromEntries(new FormData($('setup')));
   const statsKey = (map, level, count, length) => `${map && map !== 'usa' ? `${map}-` : ''}${level}-${count}-${length}`;
   function showRecord() {
@@ -336,7 +339,7 @@
   }
 
   // ---------- drawing ----------
-  const cardFace = (kind) => `<span class="card" style="--fill:${Art.COLORS[kind].fill}">${Art.car(kind)}${Art.shape(kind)}</span>`;
+  const cardFace = (kind) => `<span class="card" style="--fill:${Art.COLORS[kind].fill}">${Art.car(kind)}</span>`;
 
   function render(drop = false) {
     MapView.sync(state, drop);

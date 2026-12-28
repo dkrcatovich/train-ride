@@ -11,6 +11,7 @@ NORTH_EDGE = 90
 PARALLELS = (29.5, 45.5)    # Albers projection settings for the lower 48
 CENTER = (37.5, -96)
 SCALE = 1290                # bigger = bigger map
+UNITS_PER_CAR = 37          # map units covered by one train car; smaller = longer routes
 MARGINS = (90, 28, 28)      # left (room for the San Francisco label), right, top and bottom
 MAGNIFY = None
 

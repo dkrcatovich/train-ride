@@ -104,10 +104,9 @@ fieldset input:checked + span { background: var(--paper); color: var(--ink); fon
 /* ---------- cards ---------- */
 .card {
   position: relative; display: block; width: 100%; aspect-ratio: 5 / 4; border-radius: 7px; overflow: hidden;
-  background: linear-gradient(var(--paper) 0 72%, var(--fill) 72%); border: 1.5px solid #10242b;
+  background: linear-gradient(var(--paper) 0 74%, var(--fill) 74%); border: 1.5px solid #10242b;
 }
-.card .car { position: absolute; left: 5%; width: 90%; top: 10%; display: block; }
-.card .shape { position: absolute; left: 50%; bottom: 1%; height: 26%; aspect-ratio: 1; transform: translateX(-50%); }
+.card .car { position: absolute; left: 5%; width: 90%; top: 11%; display: block; }
 .back { background: repeating-linear-gradient(135deg, #2f5a67 0 6px, #28505c 6px 12px); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; color: var(--paper); }
 .back b { font-size: 12.5px; } .back small { font-size: 12px; }
 .back.tix { background: #b3432b; }

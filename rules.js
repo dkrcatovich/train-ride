@@ -37,6 +37,7 @@ const Rules = (() => {
     const state = {
       version: 1,
       map,
+      rev: board.rev,                        // which edition of the map this game is played on
       length,
       players: players.map((p) => ({
         ...p,

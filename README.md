@@ -31,7 +31,7 @@ content/*.json        state and county outlines (US Census, from the us-atlas pa
 map-data.js           made by build.py, don't edit
 rules.js              the rules, with no drawing code
 ai.js                 the computer players
-art.js                the train car drawings and the shape on each card
+art.js                the colors and train car drawings
 map-view.js           draws the map; drag, zoom, tap, and the train that rides a finished ticket
 game.js               the screen: turns, panels, saving
 tools/check.js        rule tests and computer-only games: node tools/check.js
@@ -54,6 +54,8 @@ It stops with a message if tracks cross, a route is listed twice, or a color is 
 The Michigan map isn't quite to scale. `MAGNIFY` in `michigan.py` swells the area around metro Detroit so Livonia, Westland,
 Plymouth and Detroit have room for track, a few dots are nudged apart, and Isle Royale is left out.
 Manistique to Northport and Alpena to Drummond Island are made-up lake crossings, so the bridge isn't the only way north.
+
+`UNITS_PER_CAR` in each map file sets how long routes come out: a smaller number means more cars per route.
 
 To add another map, copy one of those files and add it to `MAPS` in `build.py` and to the Map choice in `index.html`.
 

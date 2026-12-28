@@ -1,28 +1,16 @@
-// Drawings: the train car on each card, and the little shape under it that goes with each color.
+// Drawings: the color and train car for each kind of card.
 const Art = (() => {
   const COLORS = {
-    red: { name: 'Red', car: 'Boxcar', fill: '#cf3a30', ink: '#fff' },
-    orange: { name: 'Orange', car: 'Caboose', fill: '#ee7f2b', ink: '#2a1a0c' },
-    yellow: { name: 'Yellow', car: 'Hopper', fill: '#f3ca35', ink: '#33290a' },
-    green: { name: 'Green', car: 'Coach', fill: '#3f9b50', ink: '#fff' },
-    blue: { name: 'Blue', car: 'Tanker', fill: '#2f76c6', ink: '#fff' },
-    purple: { name: 'Purple', car: 'Circus car', fill: '#8d50b3', ink: '#fff' },
-    black: { name: 'Black', car: 'Coal car', fill: '#34383f', ink: '#fff' },
-    white: { name: 'White', car: 'Milk car', fill: '#fbfaf5', ink: '#2b3338' },
-    any: { name: 'Any color', car: '', fill: '#a7a79c', ink: '#2b3338' },
-    wild: { name: 'Engine', car: 'Any color', fill: '#23424d', ink: '#fff' },
-  };
-
-  // Shapes drawn around (0, 0), about 7 units across.
-  const SHAPES = {
-    red: 'M-3.2 0a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0Z',
-    orange: 'M0-3.6L3.8 3H-3.8Z',
-    yellow: 'M0-4L1.1-1.3L4-1.2L1.8.6L2.5 3.4L0 1.8L-2.5 3.4L-1.8.6L-4-1.2L-1.1-1.3Z',
-    green: 'M0-3.9L3.3 0L0 3.9L-3.3 0Z',
-    blue: 'M-2.8-2.8H2.8V2.8H-2.8Z',
-    purple: 'M-1.2-3.6H1.2V-1.2H3.6V1.2H1.2V3.6H-1.2V1.2H-3.6V-1.2H-1.2Z',
-    black: 'M-3.8-1.3H3.8V1.3H-3.8Z',
-    white: 'M-3.4 0a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0ZM-1.5 0a1.5 1.5 0 1 1 3 0a1.5 1.5 0 1 1-3 0Z',
+    red: { name: 'Red', car: 'Boxcar', fill: '#cf3a30' },
+    orange: { name: 'Orange', car: 'Caboose', fill: '#ee7f2b' },
+    yellow: { name: 'Yellow', car: 'Hopper', fill: '#f3ca35' },
+    green: { name: 'Green', car: 'Coach', fill: '#3f9b50' },
+    blue: { name: 'Blue', car: 'Tanker', fill: '#2f76c6' },
+    purple: { name: 'Purple', car: 'Circus car', fill: '#8d50b3' },
+    black: { name: 'Black', car: 'Coal car', fill: '#34383f' },
+    white: { name: 'White', car: 'Milk car', fill: '#fbfaf5' },
+    any: { name: 'Any color', car: '', fill: '#a7a79c' },
+    wild: { name: 'Engine', car: 'Any color', fill: '#23424d' },
   };
 
   const wheels = (xs) => xs.map((x) => `<circle cx="${x}" cy="30" r="3.6" fill="#1d2226"/><circle cx="${x}" cy="30" r="1.3" fill="#c9cdc8"/>`).join('');
@@ -48,9 +36,6 @@ const Art = (() => {
     const w = kind === 'wild' ? wheels([17, 27, 43, 52]) : wheels([12, 20, 40, 48]);
     return `<svg class="car" viewBox="0 0 60 36" aria-hidden="true">${deck}${CARS[kind](COLORS[kind].fill)}${w}</svg>`;
   }
-  const shape = (kind) => (SHAPES[kind]
-    ? `<svg class="shape" viewBox="-5 -5 10 10" aria-hidden="true"><path d="${SHAPES[kind]}" fill="${COLORS[kind].ink}" fill-rule="evenodd"/></svg>`
-    : `<svg class="shape" viewBox="-5 -5 10 10" aria-hidden="true"><path d="${SHAPES.yellow}" fill="#f0b43c"/></svg>`);
 
-  return { COLORS, SHAPES, car, shape };
+  return { COLORS, car };
 })();

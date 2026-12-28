@@ -9,6 +9,7 @@ Usage:  python3 content/build.py
   shapes, via the us-atlas package, ISC license).
 - Stops with an error if a map has a typo, crossing tracks or duplicates.
 """
+import hashlib
 import heapq
 import itertools
 import json
@@ -22,7 +23,6 @@ import usa
 HERE = Path(__file__).parent
 MAPS = {"usa": usa, "michigan": michigan}
 COLORS = ["red", "orange", "yellow", "green", "blue", "purple", "black", "white"]
-UNITS_PER_CAR = 37    # map units covered by one train car
 
 
 def projector(m):
@@ -146,7 +146,7 @@ def build(m):
 
     routes, graph, cars = [], {c: [] for c in m.CITIES}, Counter()
     for a, b, colors in m.ROUTES:
-        length = max(1, min(6, round(math.dist(spots[a], spots[b]) / UNITS_PER_CAR)))
+        length = max(1, min(6, round(math.dist(spots[a], spots[b]) / m.UNITS_PER_CAR)))
         colors = colors.split()
         graph[a].append((b, length))
         graph[b].append((a, length))
@@ -168,7 +168,10 @@ def build(m):
         tickets.append({"id": i, "a": a, "b": b, "value": shortest(graph, a, b)})
     assert len({frozenset((t["a"], t["b"])) for t in tickets}) == len(tickets), "duplicate ticket"
 
+    # Changes whenever routes or tickets do, so the game won't resume a save from an older map.
+    rev = hashlib.sha1(json.dumps([routes, tickets]).encode()).hexdigest()[:8]
     data = {
+        "rev": rev,
         "name": m.NAME, "width": round(width), "height": round(height),
         "cities": {c: {"name": m.CITIES[c][0], "x": round(x, 1), "y": round(y, 1), "label": m.CITIES[c][3]}
                    for c, (x, y) in spots.items()},
