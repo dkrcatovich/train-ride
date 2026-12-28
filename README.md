@@ -1,6 +1,6 @@
 # Train Ride
 
-Collect train cars, build routes between US cities, and finish your tickets.
+Collect train cars, build routes between cities, and finish your tickets. Two maps: USA and Michigan.
 For 2 to 4 players, against the computer (Easy, Medium, Hard) or passing one device around.
 Plain HTML, CSS and JavaScript, no build step to play, works offline once loaded, and can be added to a phone's home screen.
 
@@ -24,13 +24,14 @@ then open http://localhost:8776. In Safari, a hard refresh is Cmd+Option+R.
 ## How the code is organized
 
 ```
-content/board.py      cities, routes and tickets. Edit this to change the map
-content/build.py      turns board.py into map-data.js (python3 content/build.py)
-content/us-states.json  state outlines (US Census, from the us-atlas package, ISC license)
+content/usa.py        the USA map: cities, routes and tickets. Edit this to change it
+content/michigan.py   the Michigan map, same layout
+content/build.py      turns both into map-data.js (python3 content/build.py)
+content/*.json        state and county outlines (US Census, from the us-atlas package, ISC license)
 map-data.js           made by build.py, don't edit
 rules.js              the rules, with no drawing code
 ai.js                 the computer players
-art.js                the train car drawings and the shape for each color
+art.js                the train car drawings and the shape on each card
 map-view.js           draws the map; drag, zoom, tap, and the train that rides a finished ticket
 game.js               the screen: turns, panels, saving
 tools/check.js        rule tests and computer-only games: node tools/check.js
@@ -47,8 +48,14 @@ sw.js                 offline cache (network first, so updates show right away)
 
 ## Changing the map
 
-Edit `content/board.py` and run `python3 content/build.py`. Route lengths and ticket values come from real distances.
+Edit `content/usa.py` or `content/michigan.py` and run `python3 content/build.py`. Route lengths and ticket values come from real distances.
 It stops with a message if tracks cross, a route is listed twice, or a color is misspelled.
+
+The Michigan map isn't quite to scale. `MAGNIFY` in `michigan.py` swells the area around metro Detroit so Livonia, Westland,
+Plymouth and Detroit have room for track, a few dots are nudged apart, and Isle Royale is left out.
+Manistique to Northport and Alpena to Drummond Island are made-up lake crossings, so the bridge isn't the only way north.
+
+To add another map, copy one of those files and add it to `MAPS` in `build.py` and to the Map choice in `index.html`.
 
 ## Computer players
 

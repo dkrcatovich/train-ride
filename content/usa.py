@@ -1,8 +1,18 @@
-"""The board: cities, routes and tickets. Edit this file, then run  python3 content/build.py
+"""The USA map: cities, routes and tickets. Edit this file, then run  python3 content/build.py
 
 Route lengths and ticket values are worked out by build.py from the real
 distances, so you never have to type them.
 """
+
+NAME = "USA"
+OUTLINE = ("us-states.json", "states")
+SKIP = {"02", "15", "60", "66", "69", "72", "78"}   # Alaska, Hawaii, territories
+NORTH_EDGE = 90
+PARALLELS = (29.5, 45.5)    # Albers projection settings for the lower 48
+CENTER = (37.5, -96)
+SCALE = 1290                # bigger = bigger map
+MARGINS = (90, 28, 28)      # left (room for the San Francisco label), right, top and bottom
+MAGNIFY = None
 
 # code: (name, latitude, longitude, where the label sits: N, S, E or W of the dot)
 CITIES = {

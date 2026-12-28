@@ -6,6 +6,7 @@ const MapView = (() => {
   let svg, world, layers = {};
   let view = { k: 1, x: 0, y: 0 };
   let onTap = () => {};
+  let listening = false;
   const lines = [];            // per route: end points after the lane offset
 
   const make = (tag, attrs, parent) => {
@@ -19,6 +20,8 @@ const MapView = (() => {
     svg = element;
     onTap = tap;
     svg.textContent = '';
+    lines.length = 0;
+    svg.setAttribute('aria-label', `Map of ${BOARD.name} cities and train routes`);
     world = make('g', { id: 'world' }, svg);
     make('path', { d: BOARD.land, class: 'land' }, world);
     make('path', { d: BOARD.borders, class: 'borders' }, world);
@@ -31,8 +34,11 @@ const MapView = (() => {
       const text = make('text', { x: c.x + side[0], y: c.y + side[1], 'text-anchor': side[2], class: `label side-${c.label}`, 'data-city': code }, layers.labels);
       text.textContent = c.name;
     }
-    listen();
-    new ResizeObserver(() => { if (svg.clientWidth) keepInside(); }).observe(svg);
+    if (!listening) {            // a second game reuses the same element
+      listening = true;
+      listen();
+      new ResizeObserver(() => { if (svg.clientWidth) keepInside(); }).observe(svg);
+    }
   }
 
   function drawTrack(r) {
@@ -56,9 +62,6 @@ const MapView = (() => {
       const w = size - 2.6;
       slot.dataset.w = w;
       make('rect', { x: -w / 2, y: -5, width: w, height: 10, rx: 2.4, class: 'bed', fill: color.fill }, slot);
-      if (Art.SHAPES[r.color]) {
-        make('path', { d: Art.SHAPES[r.color], fill: color.ink, 'fill-rule': 'evenodd', class: 'mark', transform: 'scale(.82)' }, slot);
-      }
     }
   }
 
@@ -158,7 +161,9 @@ const MapView = (() => {
   }
 
   // ---------- pan and zoom ----------
-  const fitScale = () => Math.min(svg.clientWidth / BOARD.width, svg.clientHeight / BOARD.height);
+  let covered = 0;           // pixels at the bottom hidden behind a panel
+  const room = () => Math.max(80, svg.clientHeight - covered);
+  const fitScale = () => Math.min(svg.clientWidth / BOARD.width, room() / BOARD.height);
   const MAX = 3;
 
   function apply() {
@@ -169,8 +174,8 @@ const MapView = (() => {
 
   function keepInside() {
     view.k = Math.max(fitScale(), Math.min(MAX, view.k));
-    for (const [axis, size, room] of [['x', BOARD.width, svg.clientWidth], ['y', BOARD.height, svg.clientHeight]]) {
-      const extra = room - size * view.k;
+    for (const [axis, size, space] of [['x', BOARD.width, svg.clientWidth], ['y', BOARD.height, room()]]) {
+      const extra = space - size * view.k;
       view[axis] = extra >= 0 ? extra / 2 : Math.max(extra, Math.min(0, view[axis]));
     }
     apply();
@@ -185,16 +190,16 @@ const MapView = (() => {
   }
   const zoom = (factor) => zoomAt(svg.clientWidth / 2, svg.clientHeight / 2, factor);
 
-  // Show everything. `covered` is how many pixels at the bottom are hidden behind a panel.
-  function whole(covered = 0) {
+  // Show everything, above whatever is covering the bottom of the map.
+  function whole(hidden = 0) {
+    covered = hidden;
     view.k = fitScale();
     keepInside();
-    const room = svg.clientHeight - covered;
-    if (covered > 0 && room > 80) { view.y = Math.max(0, (room - BOARD.height * view.k) / 2); apply(); }
   }
 
   // A comfortable starting zoom: the whole map on a big screen, closer in on a phone.
   function comfortable(cities) {
+    covered = 0;
     const fit = fitScale();
     const fill = Math.max(svg.clientWidth / BOARD.width, svg.clientHeight / BOARD.height);
     view.k = Math.max(fit, Math.min(fill, 0.68));

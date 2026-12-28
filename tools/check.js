@@ -1,6 +1,6 @@
 // Quick checks of the rules and computer players (no browser needed):   node tools/check.js
 const assert = require('assert');
-const board = require('../map-data.js');
+const { BOARD: board, BOARDS, useBoard } = require('../map-data.js');
 const R = require('../rules.js');
 const AI = require('../ai.js');
 
@@ -66,7 +66,7 @@ console.log('rules ok');
 
 // ---- play whole games between computers; no illegal moves, no lost cards
 function game(levels, length) {
-  const s = R.newGame(levels.map(seat), length);
+  const s = R.newGame(levels.map(seat), length, map);
   let steps = 0;
   while (s.phase !== 'over') {
     AI.act(s, AI.decide(s));
@@ -98,7 +98,12 @@ function match(levels, length, n) {
       + `${(v.done / v.n).toFixed(1)}/${(v.tickets / v.n).toFixed(1)} tickets`).join(' | '));
 }
 const N = +process.argv[2] || 60;
-match(['easy', 'medium'], 'full', N);
-match(['medium', 'hard'], 'full', N);
-match(['medium', 'hard'], 'quick', N);
-match(['easy', 'medium', 'hard', 'hard'], 'full', N);
+let map;
+for (map of Object.keys(BOARDS)) {
+  useBoard(map);
+  console.log(`\n${board.name}`);
+  match(['easy', 'medium'], 'full', N);
+  match(['medium', 'hard'], 'full', N);
+  match(['medium', 'hard'], 'quick', N);
+  match(['easy', 'medium', 'hard', 'hard'], 'full', N);
+}

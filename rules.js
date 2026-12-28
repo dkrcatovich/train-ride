@@ -4,7 +4,7 @@
 // takes it as the first argument and changes it in place. Because it's only plain data,
 // saving a game is just JSON.stringify(state).
 const Rules = (() => {
-  const board = typeof BOARD !== 'undefined' ? BOARD : require('./map-data.js');
+  const board = typeof BOARD !== 'undefined' ? BOARD : require('./map-data.js').BOARD;
 
   const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'black', 'white'];
   const WILD = 'wild';                       // engines: stand in for any color
@@ -28,13 +28,15 @@ const Rules = (() => {
   }
 
   // players: [{ name, color, ai }] where ai is null (a person), 'easy', 'medium' or 'hard'
-  function newGame(players, length = 'full') {
+  // map: 'usa' or 'michigan'. Call useBoard(map) first, so BOARD holds the right cities.
+  function newGame(players, length = 'full', map = 'usa') {
     const L = LENGTHS[length];
     const deck = [];
     for (const c of COLORS) for (let i = 0; i < CARDS_PER_COLOR; i++) deck.push(c);
     for (let i = 0; i < WILD_CARDS; i++) deck.push(WILD);
     const state = {
       version: 1,
+      map,
       length,
       players: players.map((p) => ({
         ...p,

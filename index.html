@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Train Ride</title>
-  <meta name="description" content="Collect train cars, build routes between US cities, and finish your tickets.">
+  <meta name="description" content="Collect train cars, build routes between cities, and finish your tickets.">
   <meta name="theme-color" content="#17313a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -21,6 +21,10 @@
     <h1>Train Ride</h1>
     <button id="continue" class="big" hidden>Continue game</button>
     <form id="setup">
+      <fieldset data-name="map"><legend>Map</legend>
+        <label><input type="radio" name="map" value="usa" checked><span>USA</span></label>
+        <label><input type="radio" name="map" value="michigan"><span>Michigan</span></label>
+      </fieldset>
       <fieldset data-name="mode"><legend>Play</legend>
         <label><input type="radio" name="mode" value="ai" checked><span>Against the computer</span></label>
         <label><input type="radio" name="mode" value="pass"><span>Pass and play</span></label>
@@ -48,7 +52,7 @@
   <main id="game" class="game" hidden>
     <header id="players" class="players"></header>
     <section class="map-box">
-      <svg id="map" role="img" aria-label="Map of US cities and train routes"></svg>
+      <svg id="map" role="img" aria-label="Map"></svg>
       <div class="map-tools">
         <button id="zoom-in" aria-label="Zoom in">+</button>
         <button id="zoom-out" aria-label="Zoom out">&minus;</button>

@@ -1,13 +1,13 @@
-"""Turns board.py into map-data.js, the file the game loads.
+"""Turns usa.py and michigan.py into map-data.js, the file the game loads.
 
 Usage:  python3 content/build.py
 
 - Projects latitude/longitude to x/y with the Albers projection, the usual
   "curved" look for US maps.
 - Works out each route's length and each ticket's value from the distances.
-- Draws the state outlines from us-states.json (US Census shapes, via the
-  us-atlas package, ISC license).
-- Stops with an error if the board has a typo, crossing tracks or duplicates.
+- Draws the outlines from us-states.json and michigan-counties.json (US Census
+  shapes, via the us-atlas package, ISC license).
+- Stops with an error if a map has a typo, crossing tracks or duplicates.
 """
 import heapq
 import itertools
@@ -16,33 +16,50 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from board import CITIES, ROUTES, TICKETS
+import michigan
+import usa
 
 HERE = Path(__file__).parent
+MAPS = {"usa": usa, "michigan": michigan}
 COLORS = ["red", "orange", "yellow", "green", "blue", "purple", "black", "white"]
-SCALE = 1290          # bigger = bigger map
 UNITS_PER_CAR = 37    # map units covered by one train car
-MARGIN = 28
-LEFT_MARGIN = 90      # room for the San Francisco label
-SKIP_STATES = {"02", "15", "60", "66", "69", "72", "78"}  # Alaska, Hawaii, territories
 
 
-def project(lat, lon):
-    """Albers equal-area conic projection centered on the lower 48."""
-    a, b, mid = map(math.radians, (29.5, 45.5, 37.5))
+def projector(m):
+    """Returns a function that turns (lat, lon) into map (x, y) for map module `m`."""
+    a, b = map(math.radians, m.PARALLELS)
+    mid, lon0 = m.CENTER
     n = (math.sin(a) + math.sin(b)) / 2
     c = math.cos(a) ** 2 + 2 * n * math.sin(a)
 
     def rho(phi):
         return math.sqrt(c - 2 * n * math.sin(phi)) / n
 
-    r, theta = rho(math.radians(lat)), n * math.radians(lon + 96)
-    return SCALE * r * math.sin(theta), SCALE * (r * math.cos(theta) - rho(mid))
+    def albers(lat, lon):
+        r, theta = rho(math.radians(lat)), n * math.radians(lon - lon0)
+        return m.SCALE * r * math.sin(theta), m.SCALE * (r * math.cos(theta) - rho(math.radians(mid)))
+
+    if not m.MAGNIFY:
+        return albers
+
+    lat, lon, radius, power = m.MAGNIFY
+    cx, cy = albers(lat, lon)
+
+    def magnified(lat, lon):
+        """Like holding a magnifying glass over one spot: crowded cities get room, far ones don't move."""
+        x, y = albers(lat, lon)
+        d = math.hypot(x - cx, y - cy) / radius
+        if d == 0 or d >= 1:
+            return x, y
+        grow = (power + 1) / (power * d + 1)
+        return cx + (x - cx) * grow, cy + (y - cy) * grow
+
+    return magnified
 
 
-def load_outlines():
-    """Decode the TopoJSON: states share border lines ("arcs"), stored as small steps."""
-    topo = json.loads((HERE / "us-states.json").read_text())
+def load_outlines(m, project):
+    """Decode the TopoJSON: neighbors share border lines ("arcs"), stored as small steps."""
+    topo = json.loads((HERE / m.OUTLINE[0]).read_text())
     (sx, sy), (tx, ty) = topo["transform"]["scale"], topo["transform"]["translate"]
     arcs = []
     for arc in topo["arcs"]:
@@ -53,9 +70,10 @@ def load_outlines():
             points.append(project(y * sy + ty, x * sx + tx))
         arcs.append(points)
 
+    top = project(m.NORTH_EDGE, m.CENTER[1])[1] if m.NORTH_EDGE < 90 else -math.inf
     rings, uses = [], Counter()
-    for state in topo["objects"]["states"]["geometries"]:
-        if state["id"] in SKIP_STATES:
+    for state in topo["objects"][m.OUTLINE[1]]["geometries"]:
+        if state["id"] in m.SKIP:
             continue
         polygons = state["arcs"] if state["type"] == "MultiPolygon" else [state["arcs"]]
         for ring in itertools.chain.from_iterable(polygons):
@@ -63,7 +81,8 @@ def load_outlines():
             for i in ring:
                 uses[i if i >= 0 else ~i] += 1
                 points += arcs[i] if i >= 0 else arcs[~i][::-1]
-            rings.append(points)
+            if min(y for _, y in points) > top:
+                rings.append(points)
     # A border used by two states is inland; used once, it is coast or a foreign border.
     borders = [arcs[i] for i, count in uses.items() if count == 2]
     return rings, borders
@@ -111,19 +130,22 @@ def shortest(graph, start, goal):
     raise ValueError(f"no path {start}-{goal}")
 
 
-def main():
-    rings, borders = load_outlines()
+def build(m):
+    project = projector(m)
+    rings, borders = load_outlines(m, project)
     xs, ys = zip(*itertools.chain.from_iterable(rings))
-    shift = (LEFT_MARGIN - min(xs), MARGIN - min(ys))
-    width, height = max(xs) - min(xs) + LEFT_MARGIN + MARGIN, max(ys) - min(ys) + 2 * MARGIN
+    left, right, edge = m.MARGINS
+    shift = (left - min(xs), edge - min(ys))
+    width, height = max(xs) - min(xs) + left + right, max(ys) - min(ys) + 2 * edge
 
     spots = {}
-    for code, (name, lat, lon, label) in CITIES.items():
+    for code, (name, lat, lon, label, *nudge) in m.CITIES.items():
         x, y = project(lat, lon)
-        spots[code] = (x + shift[0], y + shift[1])
+        dx, dy = nudge or (0, 0)
+        spots[code] = (x + shift[0] + dx, y + shift[1] + dy)
 
-    routes, graph, cars = [], {c: [] for c in CITIES}, Counter()
-    for a, b, colors in ROUTES:
+    routes, graph, cars = [], {c: [] for c in m.CITIES}, Counter()
+    for a, b, colors in m.ROUTES:
         length = max(1, min(6, round(math.dist(spots[a], spots[b]) / UNITS_PER_CAR)))
         colors = colors.split()
         graph[a].append((b, length))
@@ -133,37 +155,46 @@ def main():
             cars[color] += length
             routes.append({"id": len(routes), "a": a, "b": b, "len": length, "color": color,
                            "lane": lane, "lanes": len(colors)})
-    pairs = [frozenset(r[:2]) for r in ROUTES]
+    pairs = [frozenset(r[:2]) for r in m.ROUTES]
     assert len(set(pairs)) == len(pairs), "the same route is listed twice"
-    for (a, b, _), (c, d, _) in itertools.combinations(ROUTES, 2):
+    for (a, b, _), (c, d, _) in itertools.combinations(m.ROUTES, 2):
         if len({a, b, c, d}) == 4:
             assert not crosses(*(spots[k] for k in (a, b, c, d))), f"{a}-{b} crosses {c}-{d}"
 
     tickets = []
-    for i, pair in enumerate(TICKETS):
+    for i, pair in enumerate(m.TICKETS):
         a, b = pair.split("-")
         assert frozenset((a, b)) not in pairs, f"ticket {pair} is a single route"
         tickets.append({"id": i, "a": a, "b": b, "value": shortest(graph, a, b)})
     assert len({frozenset((t["a"], t["b"])) for t in tickets}) == len(tickets), "duplicate ticket"
 
     data = {
-        "width": round(width), "height": round(height),
-        "cities": {c: {"name": CITIES[c][0], "x": round(x, 1), "y": round(y, 1), "label": CITIES[c][3]}
+        "name": m.NAME, "width": round(width), "height": round(height),
+        "cities": {c: {"name": m.CITIES[c][0], "x": round(x, 1), "y": round(y, 1), "label": m.CITIES[c][3]}
                    for c, (x, y) in spots.items()},
         "routes": routes,
         "tickets": tickets,
         "land": svg_path(rings, shift, closed=True),
         "borders": svg_path(borders, shift, closed=False),
     }
-    (HERE.parent / "map-data.js").write_text(
-        "// Made by content/build.py from content/board.py. Edit that file, not this one.\n"
-        f"const BOARD = {json.dumps(data, separators=(',', ':'))};\n"
-        "if (typeof module !== 'undefined') module.exports = BOARD;\n")
+    print(f"{m.NAME}: {len(m.CITIES)} cities, {len(m.ROUTES)} routes ({len(routes)} tracks), {len(tickets)} tickets,"
+          f" map {data['width']} x {data['height']}")
+    print("  cars of track per color:", dict(cars))
+    print("  route lengths:", dict(sorted(Counter(r["len"] for r in routes).items())))
+    print("  ticket values:", sorted(t["value"] for t in tickets))
+    return data
 
-    print(f"{len(CITIES)} cities, {len(ROUTES)} routes ({len(routes)} tracks), {len(tickets)} tickets")
-    print("cars of track per color:", dict(cars))
-    print("ticket values:", sorted(t["value"] for t in tickets))
-    print(f"map {data['width']} x {data['height']}")
+
+def main():
+    maps = {key: build(m) for key, m in MAPS.items()}
+    (HERE.parent / "map-data.js").write_text(
+        "// Made by content/build.py from usa.py and michigan.py. Edit those files, not this one.\n"
+        f"const BOARDS = {json.dumps(maps, separators=(',', ':'))};\n"
+        "// BOARD is the map in play. useBoard('michigan') swaps in another one.\n"
+        "const BOARD = {};\n"
+        "const useBoard = (key) => Object.assign(BOARD, BOARDS[key]);\n"
+        "useBoard('usa');\n"
+        "if (typeof module !== 'undefined') module.exports = { BOARD, BOARDS, useBoard };\n")
 
 
 if __name__ == "__main__":

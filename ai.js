@@ -4,7 +4,7 @@
 // Each turn: work out the cheapest set of routes that would finish every ticket, build one of
 // them if the cards are there, and otherwise pick up cards in the colors still needed.
 const AI = (() => {
-  const board = typeof BOARD !== 'undefined' ? BOARD : require('./map-data.js');
+  const board = typeof BOARD !== 'undefined' ? BOARD : require('./map-data.js').BOARD;
   const R = typeof Rules !== 'undefined' ? Rules : require('./rules.js');
 
   const LEVELS = {

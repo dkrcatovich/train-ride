@@ -1,5 +1,4 @@
-// Drawings: the train car on each card, and the little shape that goes with each color
-// (so the colors can be told apart without relying on color alone).
+// Drawings: the train car on each card, and the little shape under it that goes with each color.
 const Art = (() => {
   const COLORS = {
     red: { name: 'Red', car: 'Boxcar', fill: '#cf3a30', ink: '#fff' },

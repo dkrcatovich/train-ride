@@ -1,7 +1,7 @@
 {
   "name": "Train Ride",
   "short_name": "Train Ride",
-  "description": "Collect train cars, build routes between US cities, and finish your tickets.",
+  "description": "Collect train cars, build routes between cities, and finish your tickets.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

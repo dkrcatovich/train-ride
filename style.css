@@ -83,7 +83,7 @@ fieldset input:checked + span { background: var(--paper); color: var(--ink); fon
 .route.blocked { opacity: .25; }
 .train-car .body { fill: var(--livery); stroke: #16242a; stroke-width: 1.7; }
 .train-car .roof { fill: #fff; opacity: .72; }
-.route.built .bed, .route.built .mark { display: none; }
+.route.built .bed { display: none; }
 .train-car.drop { animation: drop .32s cubic-bezier(.3, .9, .4, 1.2) backwards; }
 @keyframes drop { from { opacity: 0; transform: translateY(-34px) scale(1.5); } }
 .city { fill: #fffaf0; stroke: #22313a; stroke-width: 2.6; }

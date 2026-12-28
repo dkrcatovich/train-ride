@@ -31,10 +31,11 @@
     showRecord();
   }
   const setup = () => Object.fromEntries(new FormData($('setup')));
+  const statsKey = (map, level, count, length) => `${map && map !== 'usa' ? `${map}-` : ''}${level}-${count}-${length}`;
   function showRecord() {
     const s = setup();
     document.querySelector('[data-name=level]').hidden = s.mode === 'pass';
-    const r = (load(STATS) || {})[`${s.level}-${s.count}-${s.length}`];
+    const r = (load(STATS) || {})[statsKey(s.map, s.level, s.count, s.length)];
     $('record').textContent = s.mode === 'ai' && r ? `Won ${r.wins} of ${r.games}. Best score ${r.best}.` : '';
   }
 
@@ -48,12 +49,14 @@
       return i ? { name: BOTS[i - 1], color, ai: s.level } : { name: 'You', color, ai: null };
     });
     if (s.mode === 'ai') players.unshift(...players.splice(Math.floor(Math.random() * count)));   // random seat order
-    open(Rules.newGame(players, s.length));
+    useBoard(s.map);
+    open(Rules.newGame(players, s.length, s.map));
   }
 
   function open(newState) {
     gameNo++;
     state = newState;
+    useBoard(state.map || 'usa');            // games saved before Michigan existed have no map
     busy = false; focus = null; finaleShown = false;
     picked = new Set();
     viewer = Math.max(0, state.players.findIndex((p) => !p.ai));
@@ -302,7 +305,7 @@
     if (people.length !== 1 || !bot) return;
     const me = state.players.findIndex((p) => !p.ai);
     const stats = load(STATS) || {};
-    const r = (stats[`${bot.ai}-${state.players.length}-${state.length}`] ||= { games: 0, wins: 0, best: 0 });
+    const r = (stats[statsKey(state.map, bot.ai, state.players.length, state.length)] ||= { games: 0, wins: 0, best: 0 });
     r.games++;
     if (state.ranking[0] === me) r.wins++;
     r.best = Math.max(r.best, state.results[me].total);
