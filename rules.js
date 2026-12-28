@@ -288,7 +288,44 @@ const Rules = (() => {
       .sort((x, y) => y.total - x.total || y.done - x.done || y.line - x.line).map((r) => r.player);
   }
 
+  // An online game arrives as text from someone else's device, so rebuild it from checked parts
+  // rather than trusting it. Names, colors and who's who are filled in by the game screen.
+  function fromText(text) {
+    const raw = JSON.parse(text);
+    const count = (n, max = 9999) => {
+      if (!Number.isInteger(n) || n < -max || n > max) throw new Error('bad number in saved game');
+      return n;
+    };
+    const cards = (list) => list.map((k) => { if (!KINDS.includes(k)) throw new Error('bad card'); return k; });
+    const tickets = (list) => list.map((id) => { if (!board.tickets[id]) throw new Error('bad ticket'); return id; });
+    if (raw.rev !== board.rev) throw new Error('different map');     // one device has an older copy of the game
+    const seats = raw.players.length;
+    const orNull = (n) => (n === null ? null : count(n));
+    if (raw.owner.length !== board.routes.length || !LENGTHS[raw.length] || seats < 2 || seats > 4
+      || !['tickets', 'play', 'second', 'over'].includes(raw.phase)) throw new Error('bad saved game');
+    const state = {
+      version: 1, map: raw.map, rev: raw.rev, length: raw.length, phase: raw.phase, firstPick: raw.firstPick === true,
+      players: raw.players.map((p) => ({
+        uid: String(p.uid), ai: null, trains: count(p.trains), score: count(p.score), tickets: tickets(p.tickets),
+        hand: Object.fromEntries(KINDS.map((k) => [k, count(p.hand[k])])),
+      })),
+      owner: raw.owner.map((o) => { if (o !== null && !(count(o) >= 0 && o < seats)) throw new Error('bad owner'); return o; }),
+      deck: cards(raw.deck), discard: cards(raw.discard), market: cards(raw.market),
+      ticketDeck: tickets(raw.ticketDeck), offer: tickets(raw.offer),
+      turn: count(raw.turn), turnsLeft: orNull(raw.turnsLeft), passes: count(raw.passes), last: null,
+    };
+    const last = raw.last;
+    if (last && ['claim', 'card', 'tickets', 'keep', 'pass'].includes(last.do)) {
+      state.last = { do: last.do, who: count(last.who) };
+      if (last.do === 'claim' && board.routes[last.route]) state.last.route = last.route;
+      if (KINDS.includes(last.card)) state.last.card = last.card;
+    }
+    if (state.phase === 'over') finish(state);       // work the scores out here instead of reading them
+    return state;
+  }
+
   return {
+    fromText,
     COLORS, WILD, KINDS, POINTS, LENGTHS, LONGEST_BONUS,
     newGame, canTake, anyCard, takeCard, isOpen, payments, claim, minKeep, drawTickets, keepTickets,
     isDone, ownPath, mustPass, pass, longestLine, cardsLeft, handSize, twins,

@@ -41,6 +41,32 @@ fieldset span {
   background: var(--deep2); border: 2px solid transparent; border-radius: 8px; cursor: pointer;
 }
 fieldset input:checked + span { background: var(--paper); color: var(--ink); font-weight: 700; }
+/* online: sign-in, joining and the list of games */
+.home input[type=text], .home input[type=email], .cover input {
+  width: 100%; min-height: 46px; padding: 0 12px; border-radius: 8px; border: 2px solid var(--line); background: #fffaf0; color: var(--ink); font: inherit; font-size: 16px;
+  -webkit-user-select: text; user-select: text;
+}
+.name-row { display: grid; gap: 5px; font-weight: 600; }
+.online { display: grid; gap: 12px; }
+.online h2 { font-size: 20px; margin-top: 6px; }
+.join-row { display: flex; gap: 8px; }
+.join-row input { flex: 1; min-width: 0; }
+.join-row input.code { text-transform: uppercase; letter-spacing: 3px; font-weight: 700; }
+.join-row button, .plain { min-height: 46px; padding: 0 16px; border-radius: 8px; background: var(--deep2); border: 2px solid var(--line); font-weight: 700; }
+.msg { font-weight: 600; } .msg:empty { display: none; }
+.games { display: grid; gap: 6px; }
+.game-row { display: flex; gap: 6px; }
+.game-row .go { flex: 1; min-width: 0; min-height: 52px; padding: 6px 12px; border-radius: 8px; background: var(--deep2); text-align: left; line-height: 1.3; }
+.game-row .go b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-row.mine .go { background: var(--amber); color: #2a1f07; }
+.game-row .del { width: 44px; border-radius: 8px; background: var(--deep2); font-size: 22px; }
+.signed { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+.signed span { min-width: 0; overflow-wrap: anywhere; }
+.cover .code-big { font: 700 40px/1.1 var(--slab); letter-spacing: 6px; text-align: center; -webkit-user-select: text; user-select: text; }
+.cover ul.who-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.who-list li { padding: 8px 12px; border-radius: 8px; background: #fffaf0; font-weight: 600; }
+.cover .plain { background: none; border-color: #a99f86; }
+.cover .big:disabled { background: #ddd2b8; color: #6b6656; }
 .record { text-align: center; opacity: .85; min-height: 21px; }
 
 /* ---------- game layout ---------- */

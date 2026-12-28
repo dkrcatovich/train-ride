@@ -1,6 +1,6 @@
 // Offline support: cache the game files so it works without a connection once installed.
 // Bump VERSION whenever you change a game file so players get the update.
-const VERSION = 'train-ride-v4';
+const VERSION = 'train-ride-v5';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,8 @@ const FILES = [
   'ai.js',
   'art.js',
   'map-view.js',
+  'online.js',
+  'online-home.js',
   'game.js',
   'manifest.webmanifest',
   'assets/icons/icon-192.png',

@@ -1,7 +1,7 @@
 # Train Ride
 
 Collect train cars, build routes between cities, and finish your tickets. Two maps: USA and Michigan.
-For 2 to 4 players, against the computer (Easy, Medium, Hard) or passing one device around.
+For 2 to 4 players: against the computer (Easy, Medium, Hard), passing one device around, or online with each player on their own device.
 Plain HTML, CSS and JavaScript, no build step to play, works offline once loaded, and can be added to a phone's home screen.
 
 ## Run it
@@ -34,6 +34,10 @@ ai.js                 the computer players
 art.js                the colors and train car drawings
 map-view.js           draws the map; drag, zoom, tap, and the train that rides a finished ticket
 game.js               the screen: turns, panels, saving
+online.js             sharing a game through Firebase: sign-in, joining, sending moves
+online-home.js        the online part of the home screen, and the waiting room
+firestore.rules       who may do what online, for ALL of DK's games (paste into the Firebase console)
+vendor/firebase/      Firebase library, loaded only for online play
 tools/check.js        rule tests and computer-only games: node tools/check.js
 tools/icon.html       source for the app icon
 sw.js                 offline cache (network first, so updates show right away)
@@ -45,6 +49,21 @@ sw.js                 offline cache (network first, so updates show right away)
 - **`rules.js`** is like a Python module of functions that all take `state` first. It never touches the screen, so Node can test it.
 - **`render()`** redraws everything from `state` after each move, so the screen can't drift out of step with the game.
 - **`async` / `await`** work like `asyncio`: `await sleep(650)` gives a computer player a beat to "think".
+
+## Online play
+
+Each game is one Firestore document, `trainRide/{CODE}`, holding `JSON.stringify(state)`. The player whose turn it is
+writes the new state after each action, and Firebase sends it to everyone else. `firestore.rules` enforces:
+
+- Only people in the `approved` list can start a game. Anyone signed in can join one if they have its code.
+- Only the player whose turn it is can write, one numbered move at a time. Only the host can delete a game.
+
+**Known limit:** every player's device holds the whole game, including other hands and the order of the pile. The screen
+never shows them, but someone who knows browser developer tools could look. Hiding them properly needs a server that
+deals the cards.
+
+To try it on one computer without touching the real database: run `firebase emulators:start --only auth,firestore`, open
+http://localhost:8776/?emu, and run `Online.testSignIn('ann')` in the browser console.
 
 ## Changing the map
 

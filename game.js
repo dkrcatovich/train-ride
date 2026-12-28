@@ -16,15 +16,22 @@
   let focus = null;        // ticket the player tapped, shown on the map
   let picked = new Set();  // tickets ticked in the choosing panel
   let finaleShown = false;
+  let online = null;       // for an online game: { code, me, move, waiting, slow, stop }
+  let panelRoute = null;   // route whose panel is open
 
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
-  const human = (i) => !state.players[i].ai;
+  // Is player i someone using this device? (Online, that's only me.)
+  const human = (i) => (online ? i === online.me : !state.players[i].ai);
+  const isMe = (i) => state.players[i].name === 'You';
   const myTurn = () => !busy && state.phase !== 'over' && state.turn === viewer && human(state.turn);
 
   // ---------- home ----------
   function showHome() {
     gameNo++;
+    online?.stop();
+    online = null;
+    document.title = 'Train Ride';
     $('game').hidden = true; $('cover').hidden = true; $('home').hidden = false;
     const saved = load(SAVE);
     $('continue').hidden = !(saved && saved.version === 1 && saved.phase !== 'over' && sameMap(saved));
@@ -37,7 +44,10 @@
   const statsKey = (map, level, count, length) => `${map && map !== 'usa' ? `${map}-` : ''}${level}-${count}-${length}`;
   function showRecord() {
     const s = setup();
-    document.querySelector('[data-name=level]').hidden = s.mode === 'pass';
+    document.querySelector('[data-name=level]').hidden = s.mode !== 'ai';
+    document.querySelector('[data-name=count]').hidden = s.mode === 'online';
+    $('start').textContent = s.mode === 'online' ? 'Start an online game' : 'New game';
+    OnlineHome.show(s.mode === 'online');
     const r = (load(STATS) || {})[statsKey(s.map, s.level, s.count, s.length)];
     $('record').textContent = s.mode === 'ai' && r ? `Won ${r.wins} of ${r.games}. Best score ${r.best}.` : '';
   }
@@ -45,6 +55,7 @@
   function newGame() {
     const s = setup();
     store(SETUP, s);
+    if (s.mode === 'online') { OnlineHome.create(s); return; }
     const count = +s.count;
     const players = Array.from({ length: count }, (_, i) => {
       const [name, color] = LIVERIES[i];
@@ -62,7 +73,7 @@
     useBoard(state.map || 'usa');            // games saved before Michigan existed have no map
     busy = false; focus = null; finaleShown = false;
     picked = new Set();
-    viewer = Math.max(0, state.players.findIndex((p) => !p.ai));
+    viewer = online ? online.me : Math.max(0, state.players.findIndex((p) => !p.ai));
     $('home').hidden = true; $('game').hidden = false;
     closeSheet();
     MapView.init($('map'), tapRoute);
@@ -71,17 +82,107 @@
     else MapView.comfortable(myCities());
     next();
   }
+  // ---------- online games ----------
+  // Turn the shared document into a game this screen can show.
+  function readShared(doc) {
+    useBoard(doc.map);
+    const s = Rules.fromText(doc.state);
+    s.players.forEach((p, i) => {
+      const seat = doc.uids.indexOf(p.uid);
+      p.name = p.uid === Online.user.uid ? 'You' : String(doc.names[seat]).replace(/[<>&"]/g, '').slice(0, 12);
+      p.color = LIVERIES[i][1];
+    });
+    return s;
+  }
+
+  // The host deals: random seat order, then the usual new game.
+  function startingState(doc) {
+    useBoard(doc.map);
+    const seats = [...doc.uids].sort(() => Math.random() - 0.5);
+    return Rules.newGame(seats.map((uid) => ({ uid, ai: null })), doc.length, doc.map);
+  }
+
+  // First look at an online game. `stop` ends the live updates; OnlineHome owns those.
+  function openShared(code, doc, stop) {
+    const s = readShared(doc);
+    online = { code, move: doc.move, me: s.players.findIndex((p) => p.uid === Online.user.uid), waiting: null, slow: false, stop };
+    open(s);
+  }
+
+  // Someone moved on another device.
+  function onShared(doc) {
+    if (doc.move <= online.move) return;
+    const update = { move: doc.move, state: readShared(doc) };
+    if (busy) online.waiting = update;         // finish the current animation first
+    else takeRemote(update);
+  }
+
+  async function takeRemote(update) {
+    const game = gameNo;
+    online.waiting = null;
+    busy = true;
+    state = update.state;
+    online.move = update.move;
+    const { last } = state;
+    if (last && last.who !== online.me && state.players[last.who]) {
+      if (!state.firstPick) tellMove(state.players[last.who], last);
+      if (last.do === 'claim') MapView.reveal(last.route);
+    }
+    render(true);
+    if (last?.do === 'claim') await sleep(700);
+    if (game !== gameNo) return;
+    if (last && state.players[last.who]) announceEnd(last.who);
+    busy = false;
+    const open = panelRoute;
+    await next();
+    if (open && panelRoute === open && game === gameNo) routePanel(open);    // it may be buildable now
+  }
+
+  // Send what I just did to the other devices.
+  function share(last) {
+    if (!online) return;
+    const mine = online;
+    const over = state.phase === 'over';
+    state.last = { ...last, who: mine.me };
+    const move = ++mine.move;
+    const text = JSON.stringify(state);
+    mine.latest = text;
+    const slow = setTimeout(() => { mine.slow = true; if (online === mine) $('status').innerHTML = statusText(); }, 4000);
+    Online.send(mine.code, { state: text, status: over ? 'over' : 'playing', turnUid: over ? '' : state.players[state.turn].uid, move })
+      .catch(async (e) => {
+        console.warn('Online move:', e.code || e);
+        if (online !== mine) return;
+        // Two ways to get here. The move arrived but the connection dropped before we heard back, so
+        // the repeat was refused: nothing to fix. Or the shared copy has moved on without us, for
+        // example in another tab: go back to what's there.
+        const doc = await Online.fetch(mine.code).catch(() => null);
+        if (online !== mine) return;
+        if (!doc) { showHome(); return; }
+        if (doc.move === mine.move && doc.state === mine.latest) return;
+        openShared(mine.code, doc, mine.stop);
+        if (doc.move <= move) toast('That move didn\u2019t go through, so the game was reloaded.', '#f0b43c', 5000);
+      })
+      .finally(() => {
+        clearTimeout(slow);
+        if (mine.slow) { mine.slow = false; if (online === mine) $('status').innerHTML = statusText(); }
+      });
+  }
+
   const myCities = () => state.players[viewer].tickets.flatMap((id) => [BOARD.tickets[id].a, BOARD.tickets[id].b]);
 
   // ---------- the turn loop ----------
   async function next() {
     const game = gameNo;
+    if (online?.waiting) { takeRemote(online.waiting); return; }     // a move came in during an animation
     if (state.phase === 'over') { finale(); return; }
-    store(SAVE, state);
+    if (online) {
+      document.title = state.turn === online.me ? 'Your turn! Train Ride' : 'Train Ride';
+      if (state.turn !== online.me) { busy = false; render(); return; }   // someone else plays now, on their device
+    } else store(SAVE, state);
     if (human(state.turn)) {
       busy = false;
       if (viewer !== state.turn) { viewer = state.turn; focus = null; }
-      const people = state.players.filter((p) => !p.ai).length;
+      const people = state.players.filter((_, i) => human(i)).length;
       if (people > 1 && state.phase !== 'second') await handoff();
       if (game !== gameNo) return;
       render();
@@ -95,9 +196,9 @@
     if (game !== gameNo) return;
     const who = state.turn;
     const move = AI.decide(state);
-    const market = [...state.market];
+    if (move.do === 'card' && move.slot !== 'deck') move.card = state.market[move.slot];
     AI.act(state, move);
-    if (!state.firstPick && move.do !== 'keep') tellBotMove(bot, move, market);
+    if (!state.firstPick) tellMove(bot, move);
     if (move.do === 'claim') MapView.reveal(move.route);
     render(true);
     if (move.do === 'claim') await sleep(700);
@@ -106,12 +207,12 @@
     next();
   }
 
-  function tellBotMove(bot, move, market) {
+  function tellMove(bot, move) {
     if (move.do === 'claim') toast(`${bot.name} built ${routeName(BOARD.routes[move.route])}.`, bot.color);
     if (move.do === 'tickets') toast(`${bot.name} drew more tickets.`, bot.color);
     if (move.do === 'pass') toast(`${bot.name} passed.`, bot.color);
     if (move.do === 'card') {
-      const card = move.slot === 'deck' ? null : market[move.slot];
+      const { card } = move;         // unknown if it came from the pile
       toast(card ? `${bot.name} took ${card === 'wild' ? 'an engine' : `a ${Art.COLORS[card].name.toLowerCase()} car`}.` : `${bot.name} drew from the pile.`, bot.color);
     }
   }
@@ -119,7 +220,7 @@
   function announceEnd(who) {
     if (state.turnsLeft === state.players.length) {
       const p = state.players[who];
-      toast(`${p.name === 'You' ? 'You are' : `${p.name} is`} almost out of trains. Everyone gets one last turn.`, p.color, 5000);
+      toast(`${isMe(who) ? 'You are' : `${p.name} is`} almost out of trains. Everyone gets one last turn.`, p.color, 5000);
     }
   }
 
@@ -153,6 +254,7 @@
     if (!myTurn() || !Rules.canTake(state, slot)) return;
     const from = document.querySelector(`[data-slot="${slot}"]`).getBoundingClientRect();
     const card = Rules.takeCard(state, slot);
+    share({ do: 'card', card: slot === 'deck' ? undefined : card });
     flyCard(card, from);
     if (slot === 'deck') toast(card === 'wild' ? 'You drew an engine!' : `You drew a ${Art.COLORS[card].name.toLowerCase()} car.`, Art.COLORS[card].fill);
     afterMove(doneTickets());
@@ -168,6 +270,7 @@
     if (!myTurn() || state.phase !== 'play') return;
     const before = doneTickets();
     Rules.claim(state, route.id, pay);
+    share({ do: 'claim', route: route.id });
     afterMove(before);
   }
 
@@ -176,7 +279,7 @@
     openSheet(`<h2>Draw new tickets?</h2>
       <p>You'll see ${Math.min(3, state.ticketDeck.length)} tickets and must keep at least one. Unfinished tickets cost you points at the end.</p>
       <div class="row"><button class="primary" data-do="yes">Draw tickets</button><button data-do="no">Not now</button></div>`,
-    { yes: () => { Rules.drawTickets(state); picked = new Set(); store(SAVE, state); render(); chooseTickets(); }, no: closeSheet });
+    { yes: () => { Rules.drawTickets(state); picked = new Set(); if (online) share({ do: 'tickets' }); else store(SAVE, state); render(); chooseTickets(); }, no: closeSheet });
   }
 
   // ---------- panels ----------
@@ -190,6 +293,7 @@
     };
   }
   function closeSheet() {
+    panelRoute = null;
     $('sheet').hidden = true;
     if ($('map').childNodes.length) MapView.mark('chosen', new Set());
   }
@@ -205,7 +309,7 @@
     const ways = Rules.payments(state, route, viewer);
     if (owner !== null) {
       const p = state.players[owner];
-      note = p.name === 'You' ? 'This is your track.' : `This track belongs to ${p.name}.`;
+      note = isMe(owner) ? 'This is your track.' : `This track belongs to ${p.name}.`;
     } else if (!Rules.isOpen(state, route, viewer)) {
       note = state.players.length < 4 ? 'The track beside it is taken. With 2 or 3 players, only one of the pair is used.' : 'You already own the track beside it.';
     } else if (me.trains < route.len) note = `You only have ${plural(me.trains, 'train car')} left to place.`;
@@ -225,6 +329,7 @@
       <h2>${routeName(route)}</h2><p>${color} for ${points}.</p>
       ${note ? `<p class="note">${note}</p>` : `<div class="pays">${options}</div>`}`,
     { close: closeSheet, pay: (b) => build(route, ways[+b.dataset.way]) });
+    panelRoute = route;
     MapView.mark('chosen', new Set([route.id]));
   }
 
@@ -246,6 +351,7 @@
           const before = doneTickets();
           const first = state.firstPick;
           Rules.keepTickets(state, [...picked]);
+          share({ do: 'keep' });
           picked = new Set();
           MapView.showTickets([]);
           if (first) { closeSheet(); render(); MapView.comfortable(myCities()); next(); } else afterMove(before);
@@ -278,7 +384,8 @@
 
   function finale() {
     busy = false;
-    store(SAVE, null);
+    if (online) document.title = 'Train Ride';
+    else store(SAVE, null);
     if (!finaleShown) recordResult();
     finaleShown = true;
     render();
@@ -295,11 +402,11 @@
         return `<li class="${t.done ? 'done' : 'missed'}"><span>${cityName(c.a)} to ${cityName(c.b)}</span><b>${t.done ? '+' : '−'}${t.value}</b></li>`;
       }).join('')}</ul>`;
     }).join('');
-    openSheet(`<h2>${win.name === 'You' ? 'You win!' : `${win.name} wins!`}</h2>
+    openSheet(`<h2>${isMe(state.ranking[0]) ? 'You win!' : `${win.name} wins!`}</h2>
       <table class="scores"><thead><tr><th></th><td>Routes</td><td>Tickets</td><td>Longest</td><td>Total</td></tr></thead><tbody>${rows}</tbody></table>
-      <div class="row"><button class="primary" data-do="again">Play again</button><button data-do="map">View map</button><button data-do="home">Home</button></div>
+      <div class="row"><button class="primary" data-do="again">${online ? 'New game' : 'Play again'}</button><button data-do="map">View map</button><button data-do="home">Home</button></div>
       <details><summary>Everyone's tickets</summary>${details}</details>`,
-    { again: newGame, map: () => { closeSheet(); MapView.whole(); }, home: showHome });
+    { again: () => (online ? showHome() : newGame()), map: () => { closeSheet(); MapView.whole(); }, home: showHome });
   }
 
   function recordResult() {
@@ -355,6 +462,7 @@
   function statusText() {
     if (state.phase === 'over') return 'Game over. <button data-status="scores">See scores</button>';
     const p = state.players[state.turn];
+    if (online?.slow) return 'Waiting for a connection to send your move…';
     if (state.turn !== viewer || p.ai) return `${p.name} is ${state.phase === 'tickets' ? 'choosing tickets' : 'playing'}…`;
     if (busy) return '';
     const last = state.turnsLeft !== null ? 'Last turn! ' : '';
@@ -455,12 +563,13 @@
   });
   $('status').addEventListener('click', (e) => {
     if (e.target.dataset.status === 'scores') finale();
-    if (e.target.dataset.status === 'pass' && myTurn()) { Rules.pass(state); next(); }
+    if (e.target.dataset.status === 'pass' && myTurn()) { Rules.pass(state); share({ do: 'pass' }); next(); }
   });
 
   const last = load(SETUP);
   if (last) for (const [k, v] of Object.entries(last)) { const el = document.querySelector(`[name=${k}][value="${v}"]`); if (el) el.checked = true; }
   $('home-train').innerHTML = ['green', 'red', 'blue', 'yellow', 'wild'].map((k) => Art.car(k)).join('');
+  OnlineHome.init({ openShared, onShared, showHome, playing: () => !!online, startingState });
   showHome();
   window.TrainRide = { get state() { return state; } };   // handy in the browser console
 })();
