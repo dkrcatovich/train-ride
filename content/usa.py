@@ -54,7 +54,7 @@ CITIES = {
     "MIA": ("Miami", 25.8, -80.3, "S"),
     "PIT": ("Pittsburgh", 40.4, -80.1, "N"),
     "BUF": ("Buffalo", 42.9, -78.8, "N"),
-    "WAS": ("Washington", 38.8, -77.0, "E"),
+    "WAS": ("Washington, DC", 38.8, -77.0, "E"),
     "NYC": ("New York", 40.8, -73.9, "E"),
     "BOS": ("Boston", 42.4, -71.1, "N"),
 }

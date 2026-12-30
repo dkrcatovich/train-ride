@@ -57,11 +57,24 @@ const Rules = (() => {
       offer: [],
       turnsLeft: null,                       // counts down once someone is nearly out of trains
       passes: 0,
+      log: [],                               // recent actions, so other players can be shown what happened
     };
     for (const p of state.players) for (let i = 0; i < 4; i++) p.hand[takeFromDeck(state)]++;
     fillMarket(state);
     state.offer = state.ticketDeck.splice(-3);
     return state;
+  }
+
+  // Write down what the current player just did. The last dozen actions cover a full round.
+  function note(state, entry) {
+    const n = state.log.length ? state.log.at(-1).n + 1 : 1;
+    state.log = [...state.log, { n, who: state.turn, ...entry }].slice(-12);
+  }
+  // What the others have done since this player's own last action.
+  function newsFor(state, who) {
+    let i = state.log.length;
+    while (i > 0 && state.log[i - 1].who !== who) i--;
+    return state.log.slice(i);
   }
 
   // ---------- cards ----------
@@ -97,6 +110,7 @@ const Rules = (() => {
   function takeCard(state, slot) {
     if (!canTake(state, slot)) throw new Error('cannot take that card');
     const player = state.players[state.turn];
+    const market = [...state.market];
     let card;
     if (slot === 'deck') card = takeFromDeck(state);
     else {
@@ -106,6 +120,7 @@ const Rules = (() => {
       fillMarket(state);
     }
     player.hand[card]++;
+    note(state, slot === 'deck' ? { do: 'card', slot, market } : { do: 'card', slot, market, card });   // a pile card stays secret
     state.passes = 0;
     // A face-up engine uses the whole turn. Otherwise you get a second card, if one is available.
     const whole = card === WILD && slot !== 'deck';
@@ -158,6 +173,7 @@ const Rules = (() => {
     player.trains -= route.len;
     player.score += POINTS[route.len];
     state.owner[routeId] = state.turn;
+    note(state, { do: 'claim', route: routeId });
     state.passes = 0;
     fillMarket(state);
     endTurn(state);
@@ -185,6 +201,7 @@ const Rules = (() => {
       else { state.turn = 0; state.firstPick = false; state.phase = 'play'; }
       return;
     }
+    note(state, { do: 'tickets', kept: keep.length });
     endTurn(state);
   }
 
@@ -225,6 +242,56 @@ const Rules = (() => {
     return path;
   }
 
+  // Ways to finish a ticket from here, for shading on the map. Track you own costs nothing, open track
+  // costs its cars, and other players' track is closed. Returns null if there's no way left, or
+  //   { main: [routes on the most direct way], others: [{ route, extra }] }
+  // where `extra` is how many more cars the best trip using that route takes.
+  function waysToFinish(state, who, start, goal) {
+    const edges = [];
+    for (const r of board.routes.filter((x) => x.lane === 0)) {
+      const lanes = [r, ...twins(r)];
+      const mine = lanes.find((l) => state.owner[l.id] === who);
+      const open = lanes.find((l) => isOpen(state, l, who));
+      // The tiny extra makes equal trips prefer fewer, longer routes.
+      if (mine || open) edges.push({ route: (mine || open).id, a: r.a, b: r.b, cost: (mine ? 0 : r.len) + 0.01 });
+    }
+    const distances = (from) => {                    // Dijkstra, from one city to everywhere
+      const best = { [from]: 0 }, todo = new Set([from]);
+      while (todo.size) {
+        const city = [...todo].reduce((x, y) => (best[y] < best[x] ? y : x));
+        todo.delete(city);
+        for (const e of edges) {
+          if (e.a !== city && e.b !== city) continue;
+          const other = e.a === city ? e.b : e.a;
+          if (!(best[other] <= best[city] + e.cost)) { best[other] = best[city] + e.cost; todo.add(other); }
+        }
+      }
+      return best;
+    };
+    const from = distances(start), to = distances(goal);
+    if (from[goal] === undefined) return null;
+    const near = (x, y) => Math.abs(x - y) < 1e-6;
+    const main = [];
+    for (let city = start; city !== goal;) {
+      const e = edges.find((x) => (x.a === city || x.b === city) && near(x.cost + to[x.a === city ? x.b : x.a], to[city]));
+      main.push(e.route);
+      city = e.a === city ? e.b : e.a;
+    }
+    const others = [];
+    for (const e of edges) {
+      if (main.includes(e.route)) continue;
+      let extra = Infinity;
+      for (const [u, v] of [[e.a, e.b], [e.b, e.a]]) {
+        if (from[u] === undefined || to[v] === undefined) continue;
+        // Skip trips that would only go along this route and straight back.
+        if (near(to[v], to[u] + e.cost) || near(from[u], from[v] + e.cost)) continue;
+        extra = Math.min(extra, from[u] + e.cost + to[v] - from[goal]);
+      }
+      if (extra < Infinity) others.push({ route: e.route, extra: Math.round(extra) });
+    }
+    return { main, others, cars: Math.round(from[goal] - main.length * 0.01) };
+  }
+
   // ---------- end of turn, end of game ----------
   // With no cards, tickets or affordable routes left, passing is the only thing to do.
   function mustPass(state) {
@@ -233,6 +300,7 @@ const Rules = (() => {
   }
   function pass(state) {
     if (!mustPass(state)) throw new Error('there is still something you can do');
+    note(state, { do: 'pass' });
     state.passes++;
     if (state.passes >= state.players.length) { finish(state); return; }
     endTurn(state);
@@ -300,6 +368,18 @@ const Rules = (() => {
     const tickets = (list) => list.map((id) => { if (!board.tickets[id]) throw new Error('bad ticket'); return id; });
     if (raw.rev !== board.rev) throw new Error('different map');     // one device has an older copy of the game
     const seats = raw.players.length;
+    const cleanEntry = (e) => {
+      if (!['claim', 'card', 'tickets', 'pass'].includes(e.do) || !(count(e.who) >= 0 && e.who < seats)) throw new Error('bad log');
+      const entry = { n: count(e.n, 1e6), who: e.who, do: e.do };
+      if (e.do === 'claim') { if (!board.routes[e.route]) throw new Error('bad route'); entry.route = e.route; }
+      if (e.do === 'tickets') entry.kept = count(e.kept, 3);
+      if (e.do === 'card') {
+        entry.market = cards(e.market);
+        entry.slot = e.slot === 'deck' ? 'deck' : count(e.slot, 4);
+        if (e.card !== undefined) [entry.card] = cards([e.card]);
+      }
+      return entry;
+    };
     const orNull = (n) => (n === null ? null : count(n));
     if (raw.owner.length !== board.routes.length || !LENGTHS[raw.length] || seats < 2 || seats > 4
       || !['tickets', 'play', 'second', 'over'].includes(raw.phase)) throw new Error('bad saved game');
@@ -312,20 +392,15 @@ const Rules = (() => {
       owner: raw.owner.map((o) => { if (o !== null && !(count(o) >= 0 && o < seats)) throw new Error('bad owner'); return o; }),
       deck: cards(raw.deck), discard: cards(raw.discard), market: cards(raw.market),
       ticketDeck: tickets(raw.ticketDeck), offer: tickets(raw.offer),
-      turn: count(raw.turn), turnsLeft: orNull(raw.turnsLeft), passes: count(raw.passes), last: null,
+      turn: count(raw.turn), turnsLeft: orNull(raw.turnsLeft), passes: count(raw.passes),
+      log: (raw.log || []).slice(-12).map(cleanEntry),
     };
-    const last = raw.last;
-    if (last && ['claim', 'card', 'tickets', 'keep', 'pass'].includes(last.do)) {
-      state.last = { do: last.do, who: count(last.who) };
-      if (last.do === 'claim' && board.routes[last.route]) state.last.route = last.route;
-      if (KINDS.includes(last.card)) state.last.card = last.card;
-    }
     if (state.phase === 'over') finish(state);       // work the scores out here instead of reading them
     return state;
   }
 
   return {
-    fromText,
+    fromText, newsFor, waysToFinish,
     COLORS, WILD, KINDS, POINTS, LENGTHS, LONGEST_BONUS,
     newGame, canTake, anyCard, takeCard, isOpen, payments, claim, minKeep, drawTickets, keepTickets,
     isDone, ownPath, mustPass, pass, longestLine, cardsLeft, handSize, twins,

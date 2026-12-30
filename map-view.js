@@ -25,7 +25,7 @@ const MapView = (() => {
     world = make('g', { id: 'world' }, svg);
     make('path', { d: BOARD.land, class: 'land' }, world);
     make('path', { d: BOARD.borders, class: 'borders' }, world);
-    for (const name of ['tracks', 'hints', 'cities', 'labels', 'ride']) layers[name] = make('g', { class: name }, world);
+    for (const name of ['plan', 'tracks', 'cities', 'labels', 'ride']) layers[name] = make('g', { class: name }, world);
 
     for (const r of BOARD.routes) drawTrack(r);
     for (const [code, c] of Object.entries(BOARD.cities)) {
@@ -37,7 +37,7 @@ const MapView = (() => {
     if (!listening) {            // a second game reuses the same element
       listening = true;
       listen();
-      new ResizeObserver(() => { if (svg.clientWidth) keepInside(); }).observe(svg);
+      new ResizeObserver(() => { if (svg.clientWidth) { if (fitted) whole(); else keepInside(); } }).observe(svg);
     }
   }
 
@@ -84,7 +84,12 @@ const MapView = (() => {
     BOARD.routes.forEach((r) => {
       const owner = state.owner[r.id];
       const g = layers.tracks.querySelector(`[data-route="${r.id}"]`);
-      if (owner !== null && !g.classList.contains('built')) build(r.id, state.players[owner].color, drop);
+      const built = g.classList.contains('built');
+      if (owner !== null && !built) build(r.id, state.players[owner].color, drop);
+      if (owner === null && built) {                 // stepping back in time for a replay
+        g.classList.remove('built');
+        g.querySelectorAll('.train-car').forEach((car) => car.remove());
+      }
       const blocked = owner === null && Rules.twins(r).some((t) => state.owner[t.id] !== null) && state.players.length < 4;
       g.classList.toggle('blocked', blocked);
     });
@@ -100,17 +105,22 @@ const MapView = (() => {
       el.classList.toggle('reached', kind === 'done');
     });
   }
+  const markGoals = (codes) => svg.querySelectorAll('[data-city]').forEach((el) => el.classList.toggle('goal', codes.includes(el.dataset.city)));
 
-  // Dashed arcs that show which cities a ticket joins.
-  function showTickets(tickets) {
-    layers.hints.textContent = '';
-    for (const t of tickets) {
-      const a = BOARD.cities[t.a], b = BOARD.cities[t.b];
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - Math.abs(b.x - a.x) * 0.16;
-      const d = `M${a.x} ${a.y}Q${mx} ${my} ${b.x} ${b.y}`;
-      make('path', { d, class: 'arc-back' }, layers.hints);
-      make('path', { d, class: 'arc' }, layers.hints);
-    }
+  // Shade the ways to finish a ticket: { main, others } from Rules.waysToFinish, or null for none.
+  // The most direct way is dark. Others get lighter the longer the detour, then drop out.
+  function showPlan(plan) {
+    layers.plan.textContent = '';
+    svg.classList.toggle('planning', !!plan);
+    if (!plan) return;
+    const limit = Math.max(4, Math.round(plan.cars * 0.45));
+    const band = (id, opacity, cls) => {
+      const r = BOARD.routes[id], a = BOARD.cities[r.a], b = BOARD.cities[r.b];
+      make('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls, 'stroke-width': r.lanes > 1 ? 34 : 24, opacity }, layers.plan);
+    };
+    plan.others.filter((o) => o.extra <= limit).sort((x, y) => y.extra - x.extra)
+      .forEach((o) => band(o.route, (0.48 - 0.32 * (o.extra / limit)).toFixed(2), 'way'));
+    plan.main.forEach((id) => band(id, 1, 'way main'));
   }
 
   // ---------- a little train rides a finished ticket ----------
@@ -165,6 +175,7 @@ const MapView = (() => {
   const room = () => Math.max(80, svg.clientHeight - covered);
   const fitScale = () => Math.min(svg.clientWidth / BOARD.width, room() / BOARD.height);
   const MAX = 3;
+  let fitted = false;        // showing the whole map, and should stay that way if the window changes
 
   function apply() {
     world.setAttribute('transform', `translate(${view.x.toFixed(1)} ${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`);
@@ -172,14 +183,26 @@ const MapView = (() => {
     svg.classList.toggle('far', view.k < 0.56);
   }
 
-  function keepInside() {
+  // Keep the map from being dragged out of sight. `slack` is how far past its edge it may go,
+  // as a fraction of the window, so you can always pull a corner clear of buttons and panels.
+  function keepInside(slack = 0.4) {
     view.k = Math.max(fitScale(), Math.min(MAX, view.k));
     for (const [axis, size, space] of [['x', BOARD.width, svg.clientWidth], ['y', BOARD.height, room()]]) {
-      const extra = space - size * view.k;
-      view[axis] = extra >= 0 ? extra / 2 : Math.max(extra, Math.min(0, view[axis]));
+      const extra = space - size * view.k, give = space * slack;
+      const [low, high] = extra >= 0 ? [extra / 2 - give, extra / 2 + give] : [extra - give, give];
+      view[axis] = Math.max(low, Math.min(high, view[axis]));
     }
+    fitted = false;
     apply();
   }
+  // Something now covers the bottom of the map (or nothing does): use the room that's left.
+  function cover(pixels) {
+    covered = pixels;
+    svg.parentNode.style.setProperty('--covered', `${pixels}px`);
+    if (fitted) whole(); else keepInside();
+  }
+  const getView = () => ({ ...view, fitted });
+  function setView(v) { view = { k: v.k, x: v.x, y: v.y }; if (v.fitted) whole(); else keepInside(); }
 
   function zoomAt(px, py, factor) {
     const k = Math.max(fitScale(), Math.min(MAX, view.k * factor));
@@ -188,18 +211,16 @@ const MapView = (() => {
     view.k = k;
     keepInside();
   }
-  const zoom = (factor) => zoomAt(svg.clientWidth / 2, svg.clientHeight / 2, factor);
+  const zoom = (factor) => zoomAt(svg.clientWidth / 2, room() / 2, factor);
 
-  // Show everything, above whatever is covering the bottom of the map.
-  function whole(hidden = 0) {
-    covered = hidden;
+  function whole() {
     view.k = fitScale();
-    keepInside();
+    keepInside(0);
+    fitted = true;
   }
 
   // A comfortable starting zoom: the whole map on a big screen, closer in on a phone.
   function comfortable(cities) {
-    covered = 0;
     const fit = fitScale();
     const fill = Math.max(svg.clientWidth / BOARD.width, svg.clientHeight / BOARD.height);
     view.k = Math.max(fit, Math.min(fill, 0.68));
@@ -209,8 +230,8 @@ const MapView = (() => {
   function centerOn(pts) {
     const x = pts.reduce((n, p) => n + p.x, 0) / pts.length, y = pts.reduce((n, p) => n + p.y, 0) / pts.length;
     view.x = svg.clientWidth / 2 - x * view.k;
-    view.y = svg.clientHeight / 2 - y * view.k;
-    keepInside();
+    view.y = room() / 2 - y * view.k;
+    keepInside(0);
   }
 
   // Zoom so that these cities are all in view.
@@ -218,7 +239,7 @@ const MapView = (() => {
     const pts = codes.map((c) => BOARD.cities[c]);
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const w = Math.max(...xs) - Math.min(...xs) + 110, h = Math.max(...ys) - Math.min(...ys) + 110;
-    view.k = Math.max(fitScale(), Math.min(1.6, svg.clientWidth / w, svg.clientHeight / h));
+    view.k = Math.max(fitScale(), Math.min(1.6, svg.clientWidth / w, room() / h));
     centerOn([{ x: (Math.max(...xs) + Math.min(...xs)) / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2 }]);
   }
 
@@ -226,7 +247,7 @@ const MapView = (() => {
   function reveal(routeId) {
     const l = lines[routeId];
     const x = (l.x1 + l.x2) / 2 * view.k + view.x, y = (l.y1 + l.y2) / 2 * view.k + view.y;
-    if (x > 30 && y > 30 && x < svg.clientWidth - 30 && y < svg.clientHeight - 30) return;
+    if (x > 30 && y > 30 && x < svg.clientWidth - 30 && y < room() - 30) return;
     centerOn([{ x: (l.x1 + l.x2) / 2, y: (l.y1 + l.y2) / 2 }]);
   }
 
@@ -282,5 +303,5 @@ const MapView = (() => {
     return best;
   }
 
-  return { init, build, sync, mark, markCities, showTickets, ride, zoom, whole, comfortable, frame, reveal };
+  return { init, build, sync, mark, markCities, markGoals, showPlan, ride, zoom, whole, comfortable, frame, reveal, cover, getView, setView };
 })();

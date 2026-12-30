@@ -18,6 +18,8 @@ then open http://localhost:8776. In Safari, a hard refresh is Cmd+Option+R.
 - A face-up engine (the wild card) uses the whole turn.
 - Routes score 1, 2, 4, 7, 11 or 16 points for 1 to 6 cars.
 - Finished tickets add their value, unfinished ones subtract it. The longest unbroken line earns 10.
+- Tap a ticket to shade the ways to finish it. The darkest is the most direct; lighter ones take more cars.
+- At the start of your turn you see what the others did since your last one. `Skip` cuts it short and `Replay` shows it again.
 - When someone has 2 or fewer train cars left, everyone gets one last turn.
 - Double tracks: with 2 or 3 players, only one of the pair can be used.
 
